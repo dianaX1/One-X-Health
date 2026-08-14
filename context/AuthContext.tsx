@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { AuthUser } from '../types';
+import React, { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { AuthUser } from '../types';
 
 interface AuthContextType {
   currentUser: AuthUser | null;
@@ -10,57 +10,76 @@ interface AuthContextType {
   logout: () => void;
 }
 
+const SESSION_KEY = 'one_x_health_demo_user';
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const readStoredUser = (): AuthUser | null => {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw) as Partial<AuthUser>;
+    if (typeof parsed.id !== 'string' || typeof parsed.email !== 'string' || typeof parsed.name !== 'string') {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+
+    return parsed as AuthUser;
+  } catch {
+    localStorage.removeItem(SESSION_KEY);
+    return null;
+  }
+};
+
+const createDemoUser = (email: string): AuthUser => {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || !normalizedEmail.includes('@')) {
+    throw new Error('Enter a valid email address.');
+  }
+
+  return {
+    id: normalizedEmail,
+    email: normalizedEmail,
+    name: normalizedEmail.split('@')[0] || 'Demo User',
+    photoUrl: `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(normalizedEmail)}`,
+  };
+};
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate checking local storage for existing session
-    const storedUser = localStorage.getItem('onex_auth_user');
-    if (storedUser) {
-      setCurrentUser(JSON.parse(storedUser));
-    }
+    setCurrentUser(readStoredUser());
     setIsLoading(false);
   }, []);
 
   const login = async (email: string) => {
-    setIsLoading(true);
-    // Simulate API Delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    const mockUser: AuthUser = {
-      id: btoa(email), // simple mock ID
-      email,
-      name: email.split('@')[0],
-      photoUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
-    };
-    
-    localStorage.setItem('onex_auth_user', JSON.stringify(mockUser));
-    setCurrentUser(mockUser);
-    setIsLoading(false);
+    const user = createDemoUser(email);
+    localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    setCurrentUser(user);
   };
 
   const register = async (email: string) => {
-    // For this mock, register is same as login
     await login(email);
   };
 
   const logout = () => {
-    localStorage.removeItem('onex_auth_user');
+    localStorage.removeItem(SESSION_KEY);
     setCurrentUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ 
-      currentUser, 
-      isAuthenticated: !!currentUser, 
-      isLoading, 
-      login, 
-      register, 
-      logout 
-    }}>
+    <AuthContext.Provider
+      value={{
+        currentUser,
+        isAuthenticated: currentUser !== null,
+        isLoading,
+        login,
+        register,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
