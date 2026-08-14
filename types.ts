@@ -4,9 +4,7 @@ export type Goal = 'lose' | 'maintain' | 'gain';
 
 export interface AuthUser {
   id: string;
-  email: string;
   name: string;
-  photoUrl?: string;
 }
 
 export interface UserProfile {

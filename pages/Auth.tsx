@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 
 export const Auth: React.FC = () => {
   const [isLogin, setIsLogin] = useState(true);
-  const [email, setEmail] = useState('');
+  const [profileName, setProfileName] = useState('');
   const [error, setError] = useState('');
   const { login, register } = useAuth();
   const navigate = useNavigate();
@@ -18,8 +18,8 @@ export const Auth: React.FC = () => {
     setError('');
 
     try {
-      if (isLogin) await login(email);
-      else await register(email);
+      if (isLogin) await login(profileName);
+      else await register(profileName);
       navigate('/dashboard');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to create the local demo profile.');
@@ -28,7 +28,7 @@ export const Auth: React.FC = () => {
 
   const useDemoProfile = async () => {
     setError('');
-    await login('demo@example.com');
+    await login('Demo User');
     navigate('/dashboard');
   };
 
@@ -46,9 +46,7 @@ export const Auth: React.FC = () => {
 
         <div className="mb-6 rounded-xl border border-gold/15 bg-gold/5 p-4 text-sm text-gray-300 flex gap-3">
           <HardDrive className="text-gold shrink-0" size={20} />
-          <p>
-            This demo has no server-side authentication. Your profile and health logs stay in this browser's local storage.
-          </p>
+          <p>This demo has no server-side authentication. The profile name and health logs stay in this browser's local storage.</p>
         </div>
 
         <div className="flex gap-2 p-1 bg-white/5 rounded-lg mb-6">
@@ -62,13 +60,14 @@ export const Auth: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Email label"
-            placeholder="you@example.com"
-            type="email"
-            autoComplete="email"
+            label="Profile name"
+            placeholder="e.g. Manu"
+            type="text"
+            autoComplete="off"
+            maxLength={80}
             required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            value={profileName}
+            onChange={(event) => setProfileName(event.target.value)}
           />
 
           {error && <div role="alert" className="text-crimson-light text-sm text-center">{error}</div>}
@@ -79,9 +78,7 @@ export const Auth: React.FC = () => {
         </form>
 
         <div className="mt-6 pt-6 border-t border-white/5 text-center">
-          <Button type="button" variant="ghost" fullWidth onClick={useDemoProfile}>
-            Continue with sample profile
-          </Button>
+          <Button type="button" variant="ghost" fullWidth onClick={useDemoProfile}>Continue with sample profile</Button>
         </div>
       </Card>
     </div>

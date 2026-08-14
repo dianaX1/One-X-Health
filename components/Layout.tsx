@@ -10,6 +10,12 @@ const NavItem = ({ to, icon: Icon, label }: { to: string; icon: LucideIcon; labe
   </NavLink>
 );
 
+const ProfileMark = ({ name, compact = false }: { name: string; compact?: boolean }) => {
+  const initial = name.trim().charAt(0).toUpperCase() || '?';
+  const sizeClass = compact ? 'w-6 h-6 text-[10px]' : 'w-8 h-8 text-xs';
+  return <div aria-hidden="true" className={`${sizeClass} rounded-full bg-gold/20 text-gold font-bold flex items-center justify-center shrink-0`}>{initial}</div>;
+};
+
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
   const { currentUser, logout } = useAuth();
@@ -27,14 +33,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <NavItem to="/dashboard" icon={LayoutDashboard} label="Dashboard" /><NavItem to="/nutrition" icon={Utensils} label="Nutrition" /><NavItem to="/fitness" icon={Activity} label="Fitness" /><NavItem to="/sleep" icon={Moon} label="Recovery" /><NavItem to="/hydration" icon={Droplets} label="Hydration" /><NavItem to="/body" icon={User} label="Body stats" />
         </nav>
         <div className="p-4 border-t border-white/5">
-          {currentUser && <div className="flex items-center gap-3 px-4 py-3 mb-2 bg-white/5 rounded-xl"><img src={currentUser.photoUrl} alt="Demo profile avatar" className="w-8 h-8 rounded-full bg-gold/20" /><div className="flex-1 min-w-0"><div className="text-xs font-bold text-white truncate">{currentUser.name}</div><div className="text-[10px] text-gray-400 truncate">{currentUser.email}</div></div></div>}
+          {currentUser && <div className="flex items-center gap-3 px-4 py-3 mb-2 bg-white/5 rounded-xl"><ProfileMark name={currentUser.name} /><div className="flex-1 min-w-0"><div className="text-xs font-bold text-white truncate">{currentUser.name}</div><div className="text-[10px] text-gray-400 truncate">Local profile</div></div></div>}
           <button type="button" onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-400 hover:bg-crimson/10 hover:text-crimson transition-colors"><LogOut size={20} /><span className="font-medium">Close profile</span></button>
         </div>
       </aside>
 
       <div className="md:hidden fixed top-0 left-0 w-full bg-midnight/80 backdrop-blur-md z-50 border-b border-white/5 p-4 flex justify-between items-center">
         <span className="font-display font-bold text-xl text-white">ONE-X</span>
-        <div className="flex gap-2 items-center">{currentUser && <img src={currentUser.photoUrl} alt="Demo profile avatar" className="w-6 h-6 rounded-full mr-2" />}<NavLink aria-label="Dashboard" to="/dashboard" className="p-2 text-gold"><LayoutDashboard size={20} /></NavLink><NavLink aria-label="Nutrition" to="/nutrition" className="p-2 text-gray-400"><Utensils size={20} /></NavLink></div>
+        <div className="flex gap-2 items-center">{currentUser && <ProfileMark name={currentUser.name} compact />}<NavLink aria-label="Dashboard" to="/dashboard" className="p-2 text-gold"><LayoutDashboard size={20} /></NavLink><NavLink aria-label="Nutrition" to="/nutrition" className="p-2 text-gray-400"><Utensils size={20} /></NavLink></div>
       </div>
 
       <main className="flex-1 overflow-y-auto relative"><div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-gold/5 via-transparent to-transparent pointer-events-none" /><div className="p-4 md:p-8 max-w-7xl mx-auto mt-16 md:mt-0">{children}</div></main>

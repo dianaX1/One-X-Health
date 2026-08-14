@@ -6,7 +6,7 @@ One-X Health is a small local-first health tracking experiment built with React,
 
 ## What works
 
-- Local demo profiles stored in the browser
+- Named local demo profiles stored in the browser
 - Nutrition profile and estimated calorie/macro targets
 - Daily food and macro logging
 - Automatic daily log rollover into a simple history summary
@@ -27,7 +27,7 @@ The UI labels unimplemented areas rather than presenting fabricated health data.
 
 ## Privacy
 
-The demo stores profile and nutrition data in `localStorage` in the current browser. No application backend receives this data. The avatar is loaded from DiceBear, while fonts and Tailwind's browser runtime are loaded from external CDNs, so those providers can receive ordinary web-request metadata such as IP address and user agent.
+The demo stores the local profile name and nutrition data in `localStorage` in the current browser. No application backend receives this data. Fonts and Tailwind's browser runtime are currently loaded from external CDNs, so those providers can receive ordinary web-request metadata such as IP address and user agent.
 
 Do not enter sensitive health information into a public deployment of this demo.
 

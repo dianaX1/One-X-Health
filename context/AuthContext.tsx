@@ -5,8 +5,8 @@ interface AuthContextType {
   currentUser: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string) => Promise<void>;
-  register: (email: string) => Promise<void>;
+  login: (profileName: string) => Promise<void>;
+  register: (profileName: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -19,7 +19,7 @@ const readStoredUser = (): AuthUser | null => {
     if (!raw) return null;
 
     const parsed = JSON.parse(raw) as Partial<AuthUser>;
-    if (typeof parsed.id !== 'string' || typeof parsed.email !== 'string' || typeof parsed.name !== 'string') {
+    if (typeof parsed.id !== 'string' || typeof parsed.name !== 'string') {
       localStorage.removeItem(SESSION_KEY);
       return null;
     }
@@ -31,17 +31,15 @@ const readStoredUser = (): AuthUser | null => {
   }
 };
 
-const createDemoUser = (email: string): AuthUser => {
-  const normalizedEmail = email.trim().toLowerCase();
-  if (!normalizedEmail || !normalizedEmail.includes('@')) {
-    throw new Error('Enter a valid email address.');
+const createDemoUser = (profileName: string): AuthUser => {
+  const normalizedName = profileName.trim().replace(/\s+/g, ' ');
+  if (normalizedName.length < 1 || normalizedName.length > 80) {
+    throw new Error('Enter a profile name between 1 and 80 characters.');
   }
 
   return {
-    id: normalizedEmail,
-    email: normalizedEmail,
-    name: normalizedEmail.split('@')[0] || 'Demo User',
-    photoUrl: `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(normalizedEmail)}`,
+    id: normalizedName.toLocaleLowerCase(),
+    name: normalizedName,
   };
 };
 
@@ -54,14 +52,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setIsLoading(false);
   }, []);
 
-  const login = async (email: string) => {
-    const user = createDemoUser(email);
+  const login = async (profileName: string) => {
+    const user = createDemoUser(profileName);
     localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     setCurrentUser(user);
   };
 
-  const register = async (email: string) => {
-    await login(email);
+  const register = async (profileName: string) => {
+    await login(profileName);
   };
 
   const logout = () => {
