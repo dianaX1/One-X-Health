@@ -4,16 +4,14 @@ export type Goal = 'lose' | 'maintain' | 'gain';
 
 export interface AuthUser {
   id: string;
-  email: string;
   name: string;
-  photoUrl?: string;
 }
 
 export interface UserProfile {
   age: number;
   gender: Gender;
-  height: number; // cm
-  weight: number; // kg
+  height: number;
+  weight: number;
   activityLevel: ActivityLevel;
   goal: Goal;
   name: string;
@@ -28,7 +26,7 @@ export interface MacroTarget {
 export interface DailyTarget {
   calories: number;
   macros: MacroTarget;
-  water: number; // ml
+  water: number;
   steps: number;
 }
 
@@ -43,7 +41,7 @@ export interface MealEntry {
 }
 
 export interface DailySummary {
-  date: string; // ISO date string YYYY-MM-DD
+  date: string;
   caloriesConsumed: number;
   targetMet: boolean;
 }
@@ -52,14 +50,14 @@ export interface Badge {
   id: string;
   name: string;
   description: string;
-  icon: string; // Lucide icon name or simple string identifier
+  icon: string;
   unlocked: boolean;
   unlockedDate?: number;
 }
 
 export interface AppState {
   user: UserProfile;
-  targets: DailyTarget | null;
+  targets: DailyTarget;
   log: MealEntry[];
   history: DailySummary[];
   badges: Badge[];
@@ -67,5 +65,4 @@ export interface AppState {
   updateUser: (user: UserProfile) => void;
   addMeal: (meal: Omit<MealEntry, 'id' | 'timestamp'>) => void;
   deleteMeal: (id: string) => void;
-  calculateTargets: () => void;
 }

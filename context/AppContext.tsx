@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { AppState, UserProfile, DailyTarget, MealEntry, DailySummary, Badge } from '../types';
+import React, { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { AppState, Badge, DailySummary, MealEntry, UserProfile } from '../types';
+import { BADGE_DEFINITIONS, calculateStreak, checkBadges } from '../services/gamification';
 import { generateDailyTargets } from '../services/nutritionLogic';
-import { BADGE_DEFINITIONS, checkBadges, calculateStreak } from '../services/gamification';
 import { useAuth } from './AuthContext';
 
 const defaultUser: UserProfile = {
@@ -14,128 +14,148 @@ const defaultUser: UserProfile = {
   goal: 'maintain',
 };
 
+interface PersistedData {
+  version: 1;
+  user: UserProfile;
+  log: MealEntry[];
+  logDate: string;
+  history: DailySummary[];
+  badges: Badge[];
+}
+
 const AppContext = createContext<AppState | undefined>(undefined);
+const freshBadges = () => BADGE_DEFINITIONS.map((badge) => ({ ...badge, unlocked: false }));
+
+const localDateKey = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const readPersistedData = (key: string): PersistedData | null => {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedData>;
+    if (!parsed.user || !Array.isArray(parsed.log) || !Array.isArray(parsed.history) || !Array.isArray(parsed.badges)) return null;
+    return {
+      version: 1,
+      user: parsed.user,
+      log: parsed.log,
+      logDate: typeof parsed.logDate === 'string' ? parsed.logDate : localDateKey(),
+      history: parsed.history,
+      badges: parsed.badges,
+    };
+  } catch {
+    return null;
+  }
+};
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { currentUser } = useAuth();
-  
-  // State
   const [user, setUser] = useState<UserProfile>(defaultUser);
-  const [targets, setTargets] = useState<DailyTarget | null>(null);
   const [log, setLog] = useState<MealEntry[]>([]);
   const [history, setHistory] = useState<DailySummary[]>([]);
-  const [badges, setBadges] = useState<Badge[]>(
-    BADGE_DEFINITIONS.map(b => ({ ...b, unlocked: false }))
-  );
-  const [streak, setStreak] = useState(0);
+  const [badges, setBadges] = useState<Badge[]>(freshBadges);
+  const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
 
-  // 1. Load User Data on Auth Change
+  const targets = useMemo(() => generateDailyTargets(user), [user]);
+
   useEffect(() => {
-    if (currentUser) {
-      const storedData = localStorage.getItem(`onex_data_${currentUser.id}`);
-      if (storedData) {
-        const parsed = JSON.parse(storedData);
-        setUser(parsed.user || defaultUser);
-        setLog(parsed.log || []);
-        setHistory(parsed.history || []);
-        setBadges(parsed.badges || BADGE_DEFINITIONS.map(b => ({ ...b, unlocked: false })));
-      } else {
-        // New user defaults
-        setUser({ ...defaultUser, name: currentUser.name });
-        setLog([]);
-        setHistory([]); // Start with empty history
-        setBadges(BADGE_DEFINITIONS.map(b => ({ ...b, unlocked: false })));
-      }
-    } else {
-      // Reset if no user
+    setHydratedUserId(null);
+
+    if (!currentUser) {
       setUser(defaultUser);
       setLog([]);
       setHistory([]);
-      setStreak(0);
+      setBadges(freshBadges());
+      return;
     }
+
+    const storageKey = `one_x_health_data_${currentUser.id}`;
+    const stored = readPersistedData(storageKey);
+    const today = localDateKey();
+
+    if (!stored) {
+      setUser({ ...defaultUser, name: currentUser.name });
+      setLog([]);
+      setHistory([]);
+      setBadges(freshBadges());
+      setHydratedUserId(currentUser.id);
+      return;
+    }
+
+    setUser(stored.user);
+    setBadges(stored.badges.length > 0 ? stored.badges : freshBadges());
+
+    if (stored.logDate === today) {
+      setLog(stored.log);
+      setHistory(stored.history);
+    } else {
+      const previousCalories = stored.log.reduce((total, meal) => total + meal.calories, 0);
+      const previousTarget = generateDailyTargets(stored.user).calories;
+      const rolloverSummary: DailySummary | null = stored.log.length > 0
+        ? {
+            date: stored.logDate,
+            caloriesConsumed: previousCalories,
+            targetMet: Math.abs(previousCalories - previousTarget) < 200,
+          }
+        : null;
+
+      const nextHistory = rolloverSummary
+        ? [...stored.history.filter((entry) => entry.date !== rolloverSummary.date), rolloverSummary]
+        : stored.history;
+
+      setLog([]);
+      setHistory(nextHistory);
+    }
+
+    setHydratedUserId(currentUser.id);
   }, [currentUser]);
 
-  // 2. Save Data on Change
+  const todayCalories = useMemo(() => log.reduce((total, meal) => total + meal.calories, 0), [log]);
+  const todayTargetMet = log.length > 0 && Math.abs(todayCalories - targets.calories) < 200;
+  const streak = useMemo(() => {
+    if (!todayTargetMet) return calculateStreak(history);
+    const today = localDateKey();
+    const withToday = [...history.filter((entry) => entry.date !== today), { date: today, caloriesConsumed: todayCalories, targetMet: true }];
+    return calculateStreak(withToday);
+  }, [history, todayCalories, todayTargetMet]);
+
   useEffect(() => {
-    if (currentUser) {
-      const dataToSave = { user, log, history, badges };
-      localStorage.setItem(`onex_data_${currentUser.id}`, JSON.stringify(dataToSave));
-    }
-  }, [user, log, history, badges, currentUser]);
+    if (!currentUser || hydratedUserId !== currentUser.id) return;
+    const dataToSave: PersistedData = {
+      version: 1,
+      user,
+      log,
+      logDate: localDateKey(),
+      history,
+      badges,
+    };
+    localStorage.setItem(`one_x_health_data_${currentUser.id}`, JSON.stringify(dataToSave));
+  }, [user, log, history, badges, currentUser, hydratedUserId]);
 
-  // 3. Recalculate Targets when User updates
   useEffect(() => {
-    const t = generateDailyTargets(user);
-    setTargets(t);
-  }, [user]);
+    if (!currentUser || hydratedUserId !== currentUser.id) return;
+    setBadges((currentBadges) => checkBadges(currentBadges, log, targets, streak));
+  }, [currentUser, hydratedUserId, log, targets, streak]);
 
-  // 4. Gamification Loop: Check streaks and badges whenever log or history changes
-  useEffect(() => {
-    if (!targets) return;
-    
-    // Update Badges
-    const updatedBadges = checkBadges(badges, log, targets, streak);
-    
-    // Only update state if something changed to avoid infinite loops
-    const hasNewBadge = updatedBadges.some((b, i) => b.unlocked !== badges[i].unlocked);
-    if (hasNewBadge) {
-      setBadges(updatedBadges);
-    }
-    
-    // Calculate Streak
-    // For demo purposes, let's seed some history if it's empty to show the UI
-    let activeHistory = history;
-    
-    // If user has no history, let's pretend they had a good day yesterday for the demo visualization
-    // In a real app, this wouldn't exist.
-    if (currentUser && history.length === 0) {
-       const yesterday = new Date();
-       yesterday.setDate(yesterday.getDate() - 1);
-       const mockHistory: DailySummary[] = [
-         { date: yesterday.toISOString().split('T')[0], caloriesConsumed: 2000, targetMet: true }
-       ];
-       // We won't save this to state directly to avoid loop, just use for calculation locally if needed
-       // But for the "Streak" number to appear, let's actually set it if empty
-       // setHistory(mockHistory); // Uncommenting this would force a streak of 1
-    }
-
-    const calculatedStreak = calculateStreak(activeHistory);
-    
-    // If today's goal is met, streak + 1 (optimistic UI)
-    const todayCals = log.reduce((a, b) => a + b.calories, 0);
-    const targetMetToday = Math.abs(todayCals - targets.calories) < 200; // buffer
-    
-    setStreak(calculatedStreak + (targetMetToday ? 1 : 0));
-
-  }, [log, history, targets]);
-
-  const updateUser = (newUser: UserProfile) => {
-    setUser(newUser);
-  };
+  const updateUser = (newUser: UserProfile) => setUser(newUser);
 
   const addMeal = (mealData: Omit<MealEntry, 'id' | 'timestamp'>) => {
     const newMeal: MealEntry = {
       ...mealData,
-      id: Math.random().toString(36).substr(2, 9),
+      id: typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       timestamp: Date.now(),
     };
-    setLog(prev => [newMeal, ...prev]);
+    setLog((previous) => [newMeal, ...previous]);
   };
 
-  const deleteMeal = (id: string) => {
-    setLog(prev => prev.filter(m => m.id !== id));
-  };
-
-  const calculateTargets = () => {
-    const t = generateDailyTargets(user);
-    setTargets(t);
-  };
+  const deleteMeal = (id: string) => setLog((previous) => previous.filter((meal) => meal.id !== id));
 
   return (
-    <AppContext.Provider value={{ 
-      user, targets, log, history, badges, streak,
-      updateUser, addMeal, deleteMeal, calculateTargets 
-    }}>
+    <AppContext.Provider value={{ user, targets, log, history, badges, streak, updateUser, addMeal, deleteMeal }}>
       {children}
     </AppContext.Provider>
   );
